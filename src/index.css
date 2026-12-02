@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-canvas font-sans text-[14px] leading-relaxed text-ink;
+    letter-spacing: -0.005em;
+  }
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: #b2d9e5;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scroll-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background: #c0cdcb;
+    border-radius: 8px;
+  }
+}
+
+/* Opacity only. A transform here would make every "fixed" element inside the page (the bottom bar, the dialogs)
+   position itself against the page instead of the window. */
+@keyframes rise {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.rise { animation: rise 0.25s ease-out both; }

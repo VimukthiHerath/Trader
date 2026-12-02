@@ -1,0 +1,49 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 581 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+50 780 Td
+(PACKING LIST) Tj T*
+(Invoice No: TEST-INV-9001) Tj T*
+(Exporter: Sunrise Test Fittings Co., Ltd) Tj T*
+(Consignee: Ceylon Test Traders \(Pvt\) Ltd) Tj T*
+(Container: TSTU1234567       Marks: CTT / COLOMBO / 1-40) Tj T*
+() Tj T*
+(No  Description                 Qty    Unit) Tj T*
+(1   LED bulb 9W E27             2000   PCS) Tj T*
+(2   LED tube 18W 1200mm         500    PCS) Tj T*
+(3   LED floodlight 50W          100    PCS) Tj T*
+() Tj T*
+(Total packages: 40 cartons) Tj T*
+(Gross weight: 820 KGS    Net weight: 740 KGS    Volume: 6.5 CBM) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000873 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+941
+%%EOF

@@ -1,0 +1,26 @@
+node_modules
+dist
+.env
+.env.local
+supabase/.temp
+supabase/.branches
+*.log
+
+.venv
+build/
+
+# Real customer documents used for local testing: never publish these
+added-test-docs/
+# Local tool settings
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+
+# Tokens, keys and anything secret: keep out of git
+.env*
+!.env.example
+*.pem
+*.key
+*token*
+*secret*
+supabase/.env
