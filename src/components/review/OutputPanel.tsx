@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, ClipboardCopy, Download, Info, Printer, RotateCcw } from 'lucide-react'
+import { ArrowDown, CheckCircle2, ClipboardCopy, Download, Info, Pencil, Printer, RotateCcw } from 'lucide-react'
 import type { Analysis } from '@core/analyse.ts'
 import { buildCusdec, buildLineSheet, cusdecAsText, type CusdecBox } from '@core/output.ts'
 import { formatCents } from '@core/money.ts'
@@ -24,6 +24,8 @@ interface Props {
   createdAt: string
   asycudaRef: string
   onAsycudaRef: (v: string) => void
+  onEditField: (key: string, value: string) => void
+  onRate: (value: string) => void
 }
 
 function AsycudaRefInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
@@ -41,7 +43,7 @@ function AsycudaRefInput({ value, onCommit }: { value: string; onCommit: (v: str
   )
 }
 
-export function OutputPanel({ review, analysis, settings, reference, done, toast, onLog, onDone, importer, createdAt, asycudaRef, onAsycudaRef }: Props) {
+export function OutputPanel({ review, analysis, settings, reference, done, toast, onLog, onDone, importer, createdAt, asycudaRef, onAsycudaRef, onEditField, onRate }: Props) {
   const sheet = analysis.path === 'spreadsheet'
   const { ready, blockers } = analysis.readiness
   const sections = React.useMemo(() => buildCusdec(review, analysis), [review, analysis])
@@ -144,7 +146,15 @@ export function OutputPanel({ review, analysis, settings, reference, done, toast
             <section key={s.title}>
               <h3 className="bg-canvas/70 px-5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-mute">{s.title}</h3>
               <ul className="divide-y divide-line/60">
-                {s.boxes.map((b, i) => <BoxRow key={`${b.box}-${b.label}-${i}`} b={b} onCopy={() => void copy(b.value, b.label.toLowerCase())} />)}
+                {s.boxes.map((b, i) => (
+                  <BoxRow
+                    key={`${b.box}-${b.label}-${i}`}
+                    b={b}
+                    current={b.edit?.kind === 'field' ? review.fields[b.edit.key]?.value ?? '' : b.edit?.kind === 'rate' ? review.customs.exchange_rate : ''}
+                    onSave={(v) => (b.edit?.kind === 'field' ? onEditField(b.edit.key, v) : b.edit?.kind === 'rate' ? onRate(v) : undefined)}
+                    onCopy={() => void copy(b.value, b.label.toLowerCase())}
+                  />
+                ))}
               </ul>
             </section>
           ))}
@@ -190,15 +200,36 @@ export function OutputPanel({ review, analysis, settings, reference, done, toast
   )
 }
 
-function BoxRow({ b, onCopy }: { b: CusdecBox; onCopy: () => void }) {
+function BoxRow({ b, current, onSave, onCopy }: { b: CusdecBox; current: string; onSave: (v: string) => void; onCopy: () => void }) {
   const agent = b.status === 'agent'
+  const [editing, setEditing] = React.useState(false)
+  const [draft, setDraft] = React.useState(current)
+  const typed = b.edit?.kind === 'field' || b.edit?.kind === 'rate'
+  const start = () => { setDraft(current); setEditing(true) }
+  const save = () => { if (draft.trim() !== current) onSave(draft.trim()); setEditing(false) }
+  const jump = () => {
+    if (b.edit?.kind !== 'goto') return
+    document.getElementById(b.edit.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   return (
     <li className={cn('group grid grid-cols-[56px_1fr_auto] items-center gap-x-3 px-5 py-2', agent && 'bg-warn-soft/50')}>
       <span className="text-center text-[11px] font-semibold text-ink-faint tabular">{b.box ? `Box ${b.box}` : ''}</span>
       <div className="min-w-0">
         <p className="text-xs text-ink-mute">{b.label}</p>
-        <p className={cn('truncate text-sm font-medium tabular', !b.value && 'text-ink-faint')}>{b.value || 'To fill in ASYCUDA'}</p>
-        {b.note && (
+        {editing ? (
+          <Input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={save}
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(false) }}
+            aria-label={`Edit ${b.label}`}
+            className="mt-0.5 h-8"
+          />
+        ) : (
+          <p className={cn('truncate text-sm font-medium tabular', !b.value && 'text-ink-faint')}>{b.value || 'To fill in ASYCUDA'}</p>
+        )}
+        {b.note && !editing && (
           <p className={cn('text-xs', agent ? 'text-warn' : 'text-ink-faint')}>
             {b.note}
             {/* Boxes that come from Settings link straight there, so nobody has to hunt for it. */}
@@ -206,14 +237,26 @@ function BoxRow({ b, onCopy }: { b: CusdecBox; onCopy: () => void }) {
           </p>
         )}
       </div>
-      <button
-        onClick={onCopy}
-        disabled={!b.value}
-        className="rounded-md p-1.5 text-ink-faint opacity-0 transition hover:bg-ink/5 hover:text-ink focus:opacity-100 group-hover:opacity-100 disabled:hidden"
-        aria-label={`Copy ${b.label}`}
-      >
-        <ClipboardCopy className="h-4 w-4" />
-      </button>
+      <div className="flex items-center gap-1">
+        {typed && !editing && (
+          <button onClick={start} className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-accent-soft" aria-label={`${b.value ? 'Edit' : 'Add'} ${b.label}`}>
+            <Pencil className="h-3.5 w-3.5" /> {b.value ? 'Edit' : 'Add'}
+          </button>
+        )}
+        {b.edit?.kind === 'goto' && (
+          <button onClick={jump} className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-accent hover:bg-accent-soft" aria-label={`Go to where ${b.label} is set`}>
+            <ArrowDown className="h-3.5 w-3.5" /> Change
+          </button>
+        )}
+        <button
+          onClick={onCopy}
+          disabled={!b.value}
+          className="rounded-md p-1.5 text-ink-faint opacity-0 transition hover:bg-ink/5 hover:text-ink focus:opacity-100 group-hover:opacity-100 disabled:hidden"
+          aria-label={`Copy ${b.label}`}
+        >
+          <ClipboardCopy className="h-4 w-4" />
+        </button>
+      </div>
     </li>
   )
 }

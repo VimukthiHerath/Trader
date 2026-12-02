@@ -418,6 +418,8 @@ export function ReviewPage() {
             createdAt={rec.created_at}
             asycudaRef={review.asycuda_ref ?? ''}
             onAsycudaRef={(v) => change((r) => ({ ...r, asycuda_ref: v }), ['ASYCUDA registration number', v || 'cleared'])}
+            onEditField={(k, v) => change((r) => editField(r, k, v), ['Edited field', `${review.fields[k]?.label}: ${v || 'cleared'}`])}
+            onRate={(v) => change((r) => ({ ...r, customs: { ...r.customs, exchange_rate: v } }), ['Customs value', 'Exchange rate updated'])}
           />
 
           <Card className="overflow-hidden">

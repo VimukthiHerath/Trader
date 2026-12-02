@@ -12,6 +12,8 @@ export interface CusdecBox {
   /** 'agent' = amber: the agent still fills or confirms this in ASYCUDA. */
   status: 'ready' | 'agent'
   note?: string
+  /** How the agent changes this box: type it here (a review field, or the exchange rate), or jump to the panel that works it out. */
+  edit?: { kind: 'field'; key: string } | { kind: 'rate' } | { kind: 'goto'; target: string }
 }
 
 export interface CusdecSection {
@@ -45,9 +47,11 @@ export function buildCusdec(review: ReviewState, a: Analysis): CusdecSection[] {
   const f = (k: string) => review.fields[k]?.value ?? ''
   const ccy = f('currency')
   const rate = review.customs.exchange_rate
-  const box = (b: string, label: string, value: string, agent = false, note?: string): CusdecBox => ({
-    box: b, label, value, status: agent || !value ? 'agent' : 'ready', note,
+  const box = (b: string, label: string, value: string, agent = false, note?: string, edit?: CusdecBox['edit']): CusdecBox => ({
+    box: b, label, value, status: agent || !value ? 'agent' : 'ready', note, edit,
   })
+  const fld = (key: string): CusdecBox['edit'] => ({ kind: 'field', key })
+  const goto = (target: string): CusdecBox['edit'] => ({ kind: 'goto', target })
   const hsConfirmed = !!review.hs?.confirmed
 
   const money = a.customs
@@ -59,9 +63,9 @@ export function buildCusdec(review: ReviewState, a: Analysis): CusdecSection[] {
       title: 'Parties',
       boxes: [
         box('1', 'Declaration type', '', true, 'You choose the regime in ASYCUDA'),
-        box('2', 'Exporter', f('exporter_name')),
-        box('8', 'Consignee', f('importer_name')),
-        box('8', 'Consignee TIN', f('importer_tin'), true, f('importer_tin') ? 'From the invoice — check it' : 'Add the importer TIN'),
+        box('2', 'Exporter', f('exporter_name'), false, undefined, fld('exporter_name')),
+        box('8', 'Consignee', f('importer_name'), false, undefined, fld('importer_name')),
+        box('8', 'Consignee TIN', f('importer_tin'), true, f('importer_tin') ? 'From the invoice — check it' : 'Add the importer TIN', fld('importer_tin')),
         box('14', 'Declarant', f('agent_name'), !f('agent_name'), f('agent_name') ? undefined : 'Set your name once in Settings'),
         box('14', 'Declarant TIN', f('agent_tin'), true, f('agent_tin') ? 'From your settings' : 'Set it once in Settings'),
       ],
@@ -69,39 +73,39 @@ export function buildCusdec(review: ReviewState, a: Analysis): CusdecSection[] {
     {
       title: 'Countries and transport',
       boxes: [
-        box('15', 'Country of export', f('country_export')),
-        box('16', 'Country of origin', f('country_origin')),
+        box('15', 'Country of export', f('country_export'), false, undefined, fld('country_export')),
+        box('16', 'Country of origin', f('country_origin'), false, undefined, fld('country_origin')),
         box('17', 'Country of destination', 'Sri Lanka'),
-        box('18', 'Vessel', f('vessel')),
-        box('21', 'Voyage', f('voyage')),
-        box('40', 'Previous document (B/L number)', f('bl_number')),
-        box('', 'Container', f('container_no')),
+        box('18', 'Vessel', f('vessel'), false, undefined, fld('vessel')),
+        box('21', 'Voyage', f('voyage'), false, undefined, fld('voyage')),
+        box('40', 'Previous document (B/L number)', f('bl_number'), false, undefined, fld('bl_number')),
+        box('', 'Container', f('container_no'), false, undefined, fld('container_no')),
       ],
     },
     {
       title: 'Value',
       boxes: [
-        box('20', 'Delivery terms', deliveryTerms(f), false, deliveryTermsNote(f)),
-        box('22', 'Currency and invoice value', f('invoice_value') && ccy ? `${ccy} ${f('invoice_value')}` : ''),
-        box('23', 'Exchange rate', rate, !rate, rate ? 'Entered by you' : 'Enter the daily Customs rate'),
-        box('42', 'Item price', f('invoice_value') && ccy ? `${ccy} ${f('invoice_value')}` : ''),
-        box('', 'Freight', freightStr, money.freight_is_notional, money.freight_is_notional ? `Notional ${money.freight_pct_used}% of FOB. Replace it with the actual freight if you have it` : undefined),
-        box('', 'Insurance', insStr, money.insurance_is_notional, money.insurance_is_notional ? 'Notional 1.5% of FOB. Replace it with the actual figure if you have it' : undefined),
-        box('', 'Other charges', money.other_cents ? formatCents(money.other_cents, ccy) : ''),
+        box('20', 'Delivery terms', deliveryTerms(f), false, deliveryTermsNote(f), goto('values-panel')),
+        box('22', 'Currency and invoice value', f('invoice_value') && ccy ? `${ccy} ${f('invoice_value')}` : '', false, undefined, fld('invoice_value')),
+        box('23', 'Exchange rate', rate, !rate, rate ? 'Entered by you' : 'Enter the daily Customs rate', { kind: 'rate' }),
+        box('42', 'Item price', f('invoice_value') && ccy ? `${ccy} ${f('invoice_value')}` : '', false, undefined, fld('invoice_value')),
+        box('', 'Freight', freightStr, money.freight_is_notional, money.freight_is_notional ? `Notional ${money.freight_pct_used}% of FOB. Replace it with the actual freight if you have it` : undefined, goto('customs-panel')),
+        box('', 'Insurance', insStr, money.insurance_is_notional, money.insurance_is_notional ? 'Notional 1.5% of FOB. Replace it with the actual figure if you have it' : undefined, goto('customs-panel')),
+        box('', 'Other charges', money.other_cents ? formatCents(money.other_cents, ccy) : '', false, undefined, goto('customs-panel')),
         box('', 'CIF value', money.cif_cents !== null ? formatCents(money.cif_cents, ccy) : '', !money.complete || money.freight_is_notional || money.insurance_is_notional,
-          money.freight_is_notional || money.insurance_is_notional ? 'Includes estimated freight or insurance' : undefined),
-        box('', 'CIF value in LKR', money.cif_lkr_cents !== null ? formatCents(money.cif_lkr_cents, 'LKR') : '', true, 'Your rate × CIF. ASYCUDA works out the final figure'),
+          money.freight_is_notional || money.insurance_is_notional ? 'Includes estimated freight or insurance' : undefined, goto('customs-panel')),
+        box('', 'CIF value in LKR', money.cif_lkr_cents !== null ? formatCents(money.cif_lkr_cents, 'LKR') : '', true, 'Your rate × CIF. ASYCUDA works out the final figure', goto('customs-panel')),
       ],
     },
     {
       title: 'Goods',
       boxes: [
-        box('31', 'Description of goods', f('goods_description')),
-        box('31', 'Marks and numbers', f('marks')),
-        box('31', 'Packages', f('packages')),
-        box('33', 'HS code', review.hs ? formatHs(review.hs.code) : '', !hsConfirmed, hsConfirmed ? 'Confirmed by you' : 'Confirm the code'),
-        box('35', 'Gross weight (kg)', f('gross_weight')),
-        box('38', 'Net weight (kg)', f('net_weight')),
+        box('31', 'Description of goods', f('goods_description'), false, undefined, fld('goods_description')),
+        box('31', 'Marks and numbers', f('marks'), false, undefined, fld('marks')),
+        box('31', 'Packages', f('packages'), false, undefined, fld('packages')),
+        box('33', 'HS code', review.hs ? formatHs(review.hs.code) : '', !hsConfirmed, hsConfirmed ? 'Confirmed by you' : 'Confirm the code', goto('hs-panel')),
+        box('35', 'Gross weight (kg)', f('gross_weight'), false, undefined, fld('gross_weight')),
+        box('38', 'Net weight (kg)', f('net_weight'), false, undefined, fld('net_weight')),
       ],
     },
   ]
